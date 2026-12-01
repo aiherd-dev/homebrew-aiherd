@@ -72,7 +72,9 @@ for binary in aih aih-tty aih-fdkeeper aih-rdpauth; do
     fi
   fi
 done
-"$work/package/bin/aih" --version
+release_version=$("$work/package/bin/aih" --version)
+printf '%s\n' "$release_version"
+release_version=${release_version#aih }
 
 bindir=${AIHERD_BIN_DIR:-$HOME/.local/bin}
 case "$bindir" in /*) ;; *) fail 'AIHERD_BIN_DIR must be an absolute path.' ;; esac
@@ -124,17 +126,54 @@ Environment="PATH=%h/.local/bin:%h/.cargo/bin:%h/.bun/bin:/usr/local/bin:/usr/bi
 UnsetEnvironment=DISPLAY WAYLAND_DISPLAY
 HEADLESS
 systemctl --user daemon-reload
-systemctl --user restart aih.service
+
+socket="$XDG_RUNTIME_DIR/aiherd.sock"
+api() { curl --fail --silent --show-error --unix-socket "$socket" "$@"; }
+main_pid() { systemctl --user show aih.service --property=MainPID --value; }
+previous_pid=$(main_pid)
+if [ "$previous_pid" = 0 ]; then
+  systemctl --user start aih.service
+else
+  running_version=$(api --max-time 2 http://localhost/api/version) ||
+    fail 'The running service did not answer on its default socket. It was left running.'
+  if [ "$running_version" = "$release_version" ]; then
+    previous_pid=0
+  else
+    [ "$(systemctl --user show aih.service --property=KillMode --value)" = process ] ||
+      fail 'The running service needs KillMode=process to preserve its SSH keeper. It was left running.'
+    [ "$(systemctl --user show aih.service --property=Restart --value)" = always ] ||
+      fail 'The running service needs Restart=always for a graceful upgrade. It was left running.'
+    api --max-time 5 -X POST http://localhost/api/panes/keep >/dev/null ||
+      fail 'Could not enable session preservation. The existing service was left running.'
+    # A failed SSH checkpoint makes the gateway stay online. A systemd restart
+    # would force-kill it at TimeoutStopSec; signal only the main process and
+    # let Restart=always start the successor after the gateway agrees to exit.
+    [ "$(main_pid)" = "$previous_pid" ] ||
+      fail 'The running service changed during upgrade. Rerun the installer.'
+    systemctl --user kill --kill-who=main --signal=SIGTERM aih.service
+  fi
+fi
+
+ready=no
+for attempt in $(seq 1 60); do
+  pid=$(main_pid)
+  if [ "$pid" != 0 ] && [ "$pid" != "$previous_pid" ] &&
+     [ "$(api --max-time 2 http://localhost/api/version 2>/dev/null)" = "$release_version" ]; then
+    ready=yes
+    break
+  fi
+  sleep 1
+done
+if [ "$previous_pid" != 0 ] && [ "$(main_pid)" = "$previous_pid" ]; then
+  fail 'The existing service did not exit and is still running. Check its SSH checkpoint logs with: journalctl --user -u aih.service'
+fi
+[ "$ready" = yes ] ||
+  fail 'The installed release did not become ready. Check: journalctl --user -u aih.service'
 
 # Prepare relay discovery now; authentication gates actual remote access.
 # The server remembers this choice and restores it after service restarts.
-socket="$XDG_RUNTIME_DIR/aiherd.sock"
-for attempt in $(seq 1 60); do
-  if curl --fail --silent --show-error --max-time 2 --unix-socket "$socket" http://localhost/api/herd >"$work/herd.json" 2>/dev/null; then break; fi
-  sleep 1
-done
-curl --fail --silent --show-error --max-time 60 --unix-socket "$socket" \
-  -X POST http://localhost/api/relay >"$work/relay.json" || fail 'The service did not prepare relay access. Check: journalctl --user -u aih.service'
+api --max-time 60 -X POST http://localhost/api/relay >"$work/relay.json" ||
+  fail 'The service did not prepare relay access. Check: journalctl --user -u aih.service'
 if ! grep -Eq '"phase"[[:space:]]*:[[:space:]]*"serving"' "$work/relay.json"; then
   cat "$work/relay.json" >&2
   fail 'Relay discovery failed. Check: journalctl --user -u aih.service, then rerun the installer when connected.'
