@@ -6,6 +6,9 @@ Install AIHerd for this Windows account or as a system service.
 Install without elevation under LocalAppData/Programs/AIHerd, using only a user
 Start-menu shortcut and user PATH. Opening AIHerd starts or reuses the
 signed-in account's gateway.
+.PARAMETER SuggestDesktopUser
+Show the desktop account suggested for this machine service and the evidence
+used to select it. This read-only query can run before installation.
 .EXAMPLE
 .\install-windows.ps1 -UserMode
 .EXAMPLE
@@ -24,7 +27,8 @@ param(
     [string]$Root = "$env:ProgramData\AIHerd",
     [ValidatePattern('^[A-Za-z0-9-]+$')][string]$ServiceName = 'AIHerd',
     [string]$Relay = 'wss://oci01.aiherd.dev',
-    # Defaults to the installing account, or preserves an existing desktop owner.
+    [Parameter(Mandatory=$true,ParameterSetName='Suggest')][switch]$SuggestDesktopUser,
+    # Explicit desktop owner for machine setup. Upgrades preserve the saved SID.
     [string]$DesktopUserSid,
     # Authorize this account's ordinary desktop terminals for the Windows herd.
     [ValidateSet('','View','Control','Off')][string]$DesktopCapture,
@@ -117,10 +121,131 @@ function Install-AIHWebView2Runtime {
     } finally {if($lock){$lock.Dispose()};Remove-Item -LiteralPath $bootstrapper -Force -ErrorAction SilentlyContinue}
 }
 
+function Get-AIHInteractiveAccounts {
+    if(-not ('AIHerd.InstallSessions' -as [type])){
+        Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+namespace AIHerd {
+    public static class InstallSessions {
+        [StructLayout(LayoutKind.Sequential)] struct Entry { public int Id; public IntPtr Station; public int State; }
+        [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool WTSEnumerateSessionsW(IntPtr server,int reserved,int version,out IntPtr entries,out int count);
+        [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool WTSQuerySessionInformationW(IntPtr server,int session,int kind,out IntPtr value,out int bytes);
+        [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr value);
+        static string Read(int session,int kind){
+            IntPtr value;int bytes;
+            if(!WTSQuerySessionInformationW(IntPtr.Zero,session,kind,out value,out bytes))return null;
+            try{return Marshal.PtrToStringUni(value)??"";}finally{WTSFreeMemory(value);}
+        }
+        public static Dictionary<int,string> Accounts(){
+            IntPtr entries;int count;
+            var result=new Dictionary<int,string>();
+            if(!WTSEnumerateSessionsW(IntPtr.Zero,0,1,out entries,out count))throw new System.ComponentModel.Win32Exception();
+            try{
+                for(int i=0;i<count;i++){
+                    var entry=(Entry)Marshal.PtrToStructure(IntPtr.Add(entries,i*Marshal.SizeOf(typeof(Entry))),typeof(Entry));
+                    if(entry.Id==0 || entry.State==6)continue; // Session zero and WTSListen have no desktop user.
+                    var name=Read(entry.Id,5);var domain=Read(entry.Id,7);
+                    if(name=="")continue;
+                    if(name==null || domain==null){result[entry.Id]=null;continue;}
+                    try{result[entry.Id]=new NTAccount(domain,name).Translate(typeof(SecurityIdentifier)).Value;}
+                    catch(IdentityNotMappedException){result[entry.Id]=null;}
+                }
+            }finally{WTSFreeMemory(entries);}
+            return result;
+        }
+    }
+}
+'@
+    }
+    return [AIHerd.InstallSessions]::Accounts()
+}
+
+# Discovery provides a setup hint. Only an explicit choice, saved owner, or
+# the desktop running setup can supply the installer's desktop-access grant.
+function Get-AIHDesktopUserSuggestion {
+    param([string]$SelectedSid,[string]$ServiceCommand,[int]$SessionId)
+    if($SelectedSid){
+        return [pscustomobject]@{Sid=([Security.Principal.SecurityIdentifier]::new($SelectedSid)).Value; Source='Explicit'}
+    }
+    if($ServiceCommand -match '(?:^|\s)--desktop-user-sid\s+"?(S-[0-9-]+)"?(?:\s|$)'){
+        return [pscustomobject]@{Sid=([Security.Principal.SecurityIdentifier]::new($Matches[1])).Value; Source='Configured'}
+    }
+    # Local/domain user accounts and Entra identities. Exclude built-in Guest,
+    # krbtgt, DefaultAccount and WDAGUtilityAccount even if enabled or renamed.
+    $userSid='^(?:S-1-5-21-(?:\d+-){3}(?!50[1-4]$)\d+|S-1-12-1-(?:\d+-){3}\d+)$'
+    try {
+        $sessions=Get-AIHInteractiveAccounts
+        if($sessions.ContainsKey($SessionId) -and $sessions[$SessionId] -match $userSid){
+            return [pscustomobject]@{Sid=$sessions[$SessionId]; Source='CurrentDesktop'}
+        }
+        if($sessions.Values -contains $null){
+            return [pscustomobject]@{Sid=$null; Source='UnresolvedSession'}
+        }
+        $signedIn=@($sessions.Values | Where-Object {$_ -match $userSid} | Sort-Object -Unique)
+        if($signedIn.Count -eq 1){return [pscustomobject]@{Sid=$signedIn[0]; Source='SignedIn'}}
+        if($signedIn.Count -gt 1){return [pscustomobject]@{Sid=$null; Source='MultipleSessions'}}
+        $profiles=Get-CimInstance Win32_UserProfile -Filter 'Special = FALSE' -OperationTimeoutSec 10
+        $profileSids=@($profiles | Where-Object {$_ -and $_.SID -match $userSid} | Select-Object -ExpandProperty SID -Unique)
+        $localAccounts=@{}
+        $localDomain=$null
+        if($profileSids.Count){
+            foreach($account in Get-CimInstance Win32_UserAccount -Filter 'LocalAccount = TRUE' -OperationTimeoutSec 10){
+                $localAccounts[$account.SID]=$account
+                if($account.SID -match '^(S-1-5-21-\d+-\d+-\d+)-\d+$'){$localDomain=$Matches[1]}
+            }
+        }
+        $eligible=@()
+        foreach($sid in $profileSids){
+            $account=$localAccounts[$sid]
+            if(-not $account){
+                # A missing local SID is stale. For another authority, Windows
+                # must identify the owner and its status before we claim uniqueness.
+                if($localDomain -and $sid.StartsWith($localDomain+'-')){continue}
+                $account=Get-CimInstance Win32_UserAccount -Filter "SID='$sid'" -OperationTimeoutSec 10
+            }
+            if(-not $account -or $null -eq $account.Disabled){
+                return [pscustomobject]@{Sid=$null; Source='UnresolvedProfile'}
+            }
+            if(-not $account.Disabled){$eligible+=$sid}
+        }
+        if($eligible.Count -eq 1){return [pscustomobject]@{Sid=$eligible[0]; Source='Profile'}}
+        if($eligible.Count -gt 1){return [pscustomobject]@{Sid=$null; Source='MultipleProfiles'}}
+        return [pscustomobject]@{Sid=$null; Source='NoEligibleAccount'}
+    } catch {
+        Write-Verbose "Windows desktop account discovery failed: $($_.Exception.Message)"
+        return [pscustomobject]@{Sid=$null; Source='InventoryUnavailable'}
+    }
+}
+
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-if(-not $UserMode -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+if(-not $SuggestDesktopUser -and -not $UserMode -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this installer in PowerShell as Administrator.'
+}
+$service=$null
+if($SuggestDesktopUser -and $UserMode){throw '-SuggestDesktopUser applies to the machine service. Omit -UserMode.'}
+if(-not $UserMode){
+    $service=Get-CimInstance Win32_Service -Filter "Name='$ServiceName'"
+    $command=if($service){$service.PathName}
+    $suggestion=Get-AIHDesktopUserSuggestion -SelectedSid $DesktopUserSid -ServiceCommand $command -SessionId ([Diagnostics.Process]::GetCurrentProcess().SessionId)
+    if($SuggestDesktopUser){
+        $account=$null
+        if($suggestion.Sid){
+            try {$account=([Security.Principal.SecurityIdentifier]::new($suggestion.Sid)).Translate([Security.Principal.NTAccount]).Value} catch {Write-Verbose "Cannot resolve the account name for $($suggestion.Sid): $_"}
+        }
+        return [pscustomobject]@{Account=$account; Sid=$suggestion.Sid; Source=$suggestion.Source}
+    }
+    if($suggestion.Source -in @('Explicit','Configured','CurrentDesktop')){
+        $DesktopUserSid=$suggestion.Sid
+    } elseif($suggestion.Sid){
+        Write-Host "Suggested desktop account ($($suggestion.Source)): $($suggestion.Sid). Pass -DesktopUserSid $($suggestion.Sid) to grant this account desktop access."
+    }
+    if(-not $DesktopUserSid -and $DesktopCapture -in @('View','Control')){
+        throw 'Choose the Windows account with -DesktopUserSid when installing outside a user session.'
+    }
 }
 $arch = $env:PROCESSOR_ARCHITECTURE
 if($env:PROCESSOR_ARCHITEW6432){$arch=$env:PROCESSOR_ARCHITEW6432}
@@ -278,47 +403,6 @@ function Install-AIHCurrentUserPayload {
     Write-Host 'The selected version is on your user PATH for new terminals. Existing package versions are retained while apps may still use them.'
 }
 
-function Get-AIHInteractiveAccounts {
-    if(-not ('AIHerd.InstallSessions' -as [type])){
-        Add-Type -TypeDefinition @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
-namespace AIHerd {
-    public static class InstallSessions {
-        [StructLayout(LayoutKind.Sequential)] struct Entry { public int Id; public IntPtr Station; public int State; }
-        [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool WTSEnumerateSessionsW(IntPtr server,int reserved,int version,out IntPtr entries,out int count);
-        [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool WTSQuerySessionInformationW(IntPtr server,int session,int kind,out IntPtr value,out int bytes);
-        [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr value);
-        static string Read(int session,int kind){
-            IntPtr value;int bytes;
-            if(!WTSQuerySessionInformationW(IntPtr.Zero,session,kind,out value,out bytes))return "";
-            try{return Marshal.PtrToStringUni(value)??"";}finally{WTSFreeMemory(value);}
-        }
-        public static Dictionary<int,string> Accounts(){
-            IntPtr entries;int count;
-            var result=new Dictionary<int,string>();
-            if(!WTSEnumerateSessionsW(IntPtr.Zero,0,1,out entries,out count))throw new System.ComponentModel.Win32Exception();
-            try{
-                for(int i=0;i<count;i++){
-                    var entry=(Entry)Marshal.PtrToStructure(IntPtr.Add(entries,i*Marshal.SizeOf(typeof(Entry))),typeof(Entry));
-                    if(entry.Id==0)continue;
-                    var name=Read(entry.Id,5);var domain=Read(entry.Id,7);
-                    if(name.Length==0)continue;
-                    try{result[entry.Id]=new NTAccount(domain,name).Translate(typeof(SecurityIdentifier)).Value;}
-                    catch(IdentityNotMappedException){}
-                }
-            }finally{WTSFreeMemory(entries);}
-            return result;
-        }
-    }
-}
-'@
-    }
-    return [AIHerd.InstallSessions]::Accounts()
-}
-
 function Start-AIHDesktopTask {
     param([string]$TaskName,[string]$Sid)
     $scheduler=New-Object -ComObject 'Schedule.Service'
@@ -375,22 +459,7 @@ function Set-AIHDesktopTask {
 }
 
 $binary=Join-Path $InstallDir 'aih.exe'
-$service=$null
 if(-not $UserMode){
-$service=Get-CimInstance Win32_Service | Where-Object Name -eq $ServiceName
-if(-not $DesktopUserSid){
-    if($service -and $service.PathName -match '--desktop-user-sid\s+"?(S-[0-9-]+)'){$DesktopUserSid=$Matches[1]}
-    else {
-        $desktopAccounts=Get-AIHInteractiveAccounts
-        $session=[Diagnostics.Process]::GetCurrentProcess().SessionId
-        $DesktopUserSid=if($desktopAccounts.ContainsKey($session)){$desktopAccounts[$session]}elseif($identity.User.Value -match '^S-1-(?:5-21|12-1)-'){$identity.User.Value}
-    }
-}
-if($DesktopUserSid){
-    $DesktopUserSid=([Security.Principal.SecurityIdentifier]::new($DesktopUserSid)).Value
-} elseif($DesktopCapture -in @('View','Control')){
-    throw 'Choose the Windows account with -DesktopUserSid when installing outside a user session.'
-}
 if($service){
     # Do not take over a same-named service belonging to another installation.
     $command=$service.PathName
