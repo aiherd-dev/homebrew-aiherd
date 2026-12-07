@@ -244,7 +244,10 @@ python3 -m unittest -v</code></pre>
       </p>
     <details class="signup-details">
       <summary>Beta access &amp; emailed setup instructions</summary>
-      <form id="beta-form" action="https://subscribe.aiherd.dev/" method="POST" class="mt-6 space-y-3">
+      <noscript>
+        <p class="mt-6">Enable JavaScript to join the AIHerd beta.</p>
+      </noscript>
+      <form id="beta-form" action="https://subscribe.aiherd.dev/" method="POST" class="mt-6 space-y-3" hidden>
         <input type="checkbox" name="_honeypot" style="display:none" tabindex="-1" autocomplete="off">
         <div>
           <label for="beta-platform" class="block text-sm font-medium">Phone type</label>
@@ -265,11 +268,17 @@ python3 -m unittest -v</code></pre>
           <input id="beta-phone" name="phone" type="tel" required autocomplete="tel" placeholder="+1 555 0100"
                  class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-gray-600 dark:bg-gray-800">
         </div>
+        <div>
+          <label for="beta-heard-about" class="block text-sm font-medium">How did you hear about AIHerd?</label>
+          <input id="beta-heard-about" name="heard_about" type="text" required maxlength="200"
+                 pattern=".*\S.*" title="Enter how you heard about AIHerd"
+                 class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-gray-600 dark:bg-gray-800">
+        </div>
         <button type="submit"
                 class="w-full rounded-lg bg-primary-600 px-5 py-2.5 font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-400">
           Join the beta
         </button>
-        <p class="text-sm text-gray-500 dark:text-gray-400">Used only for beta access and installation instructions.</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">We use your contact details for beta access and installation instructions. Your answer helps us understand how people discover AIHerd.</p>
       </form>
     </details>
   </div>
@@ -285,11 +294,14 @@ python3 -m unittest -v</code></pre>
 </footer>
 
 <script>
-  // The signup endpoint 303s back here with ?subscribed=1. Swap the form for a
-  // thank-you rather than leaving the visitor on a bare form they just filled.
+  const betaForm = document.getElementById("beta-form");
   if (new URLSearchParams(location.search).has("subscribed")) {
-    document.getElementById("beta-form").hidden = true;
     document.getElementById("beta-thanks").hidden = false;
+  } else {
+    betaForm.addEventListener("formdata", (event) => {
+      event.formData.set("js_enabled", "1");
+    });
+    betaForm.hidden = false;
   }
 
   const tabs = [...document.querySelectorAll('[role="tab"][data-platform]')];
