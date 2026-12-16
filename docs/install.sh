@@ -68,7 +68,7 @@ for binary in aih aih-tty aih-fdkeeper aih-rdpauth; do
   if [ "$libc" = gnu ]; then
     if ! libraries=$(ldd "$work/package/bin/$binary" 2>&1) || printf '%s\n' "$libraries" | grep -q 'not found'; then
       printf '%s\n' "$libraries" >&2
-      fail 'Missing runtime libraries. On Ubuntu/Debian run: sudo apt-get install libsqlite3-0 libgomp1 libstdc++6 libgcc-s1'
+      fail 'Missing runtime libraries. On Ubuntu/Debian run: sudo apt-get install libgomp1 libstdc++6 libgcc-s1'
     fi
   fi
 done
