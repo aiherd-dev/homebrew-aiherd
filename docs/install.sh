@@ -6,7 +6,7 @@ set -euo pipefail
 fail() { printf 'AIHerd: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Install $1, then run this installer again."; }
 
-[ "$(uname -s)" = Linux ] || fail 'This installer is for Linux. On macOS use: brew install --cask aiherd-dev/aiherd/aiherd'
+[ "$(uname -s)" = Linux ] || fail 'This installer is for Linux. On macOS use: brew install aiherd-dev/aiherd/aih'
 case "$(uname -m)" in
   x86_64|amd64) arch=x86_64 ;;
   aarch64|arm64) arch=aarch64 ;;
@@ -203,13 +203,17 @@ fi
 systemctl --user is-active --quiet aih.service || fail 'The service stopped. Check: journalctl --user -u aih.service'
 
 printf '\nAIHerd is installed and running as your user. Models download on first run.\n'
-case ":$PATH:" in
-  *":$bindir:"*) ;;
-  *) printf '\nAdd the installed commands to this shell:\n  export PATH=%q:"$PATH"\n' "$bindir" ;;
-esac
 if [ "$#" -gt 0 ]; then
   rm -rf "$work"
   trap - EXIT
   exec "$bindir/aih" "$@"
 fi
-printf '\n1. Sign in to expose the herd:\n  aih login\n\nOpen the printed sign-in URL on your phone or another computer.\n\n2. Add your mobile device:\n  aih join\n\nScan the QR code or open the link, then approve pairing in this terminal.\n\nService status: systemctl --user status aih.service\nLogs: journalctl --user -u aih.service -f\n'
+# The installer cannot change the calling shell's search path.
+if [ "$(command -v aih || true)" = "$bindir/aih" ]; then
+  cli=aih
+elif [ "$bindir" = "$HOME/.local/bin" ]; then
+  cli='~/.local/bin/aih'
+else
+  printf -v cli '%q' "$bindir/aih"
+fi
+printf '\n1. Sign in to expose the herd:\n  %s login\n\nOpen the printed sign-in URL on your phone or another computer.\n\n2. Add your mobile device:\n  %s join\n\nScan the QR code or open the link, then approve pairing in this terminal.\n\nService status: systemctl --user status aih.service\nLogs: journalctl --user -u aih.service -f\n' "$cli" "$cli"
