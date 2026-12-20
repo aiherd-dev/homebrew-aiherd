@@ -19,7 +19,8 @@ class Aih < Formula
   def caveats
     <<~EOS
       To host a tunnel, run aih serve and keep it running.
-      In a second terminal, run aih login.
+      In a second terminal, sign in through the running gateway.
+        aih login --socket "$(getconf DARWIN_USER_TEMP_DIR)aiherd.sock"
     EOS
   end
 

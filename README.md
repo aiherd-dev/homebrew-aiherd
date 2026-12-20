@@ -13,8 +13,14 @@ This formula puts only `aih` on your PATH. It keeps the terminal helpers
 private and installs no desktop app or login service. If you already have
 AIHerd.app, use its bundled `aih` or uninstall the cask before switching.
 
-To host a tunnel, run `aih serve` and leave it running. Open a second terminal
-and run `aih login`. For SSH, file sharing and local web apps, follow the
+To host a tunnel, leave `aih serve` running. Sign in through the gateway
+in a second terminal.
+
+```sh
+aih login --socket "$(getconf DARWIN_USER_TEMP_DIR)aiherd.sock"
+```
+
+For SSH, file sharing and local web apps, follow the
 [setup guide and examples](https://aih.dev/#setup).
 
 ```sh

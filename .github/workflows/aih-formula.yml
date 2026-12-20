@@ -43,7 +43,8 @@ jobs:
           prefix="$(brew --prefix "$formula")"
           for name in aih aih-tty aih-fdkeeper; do
             binary="$prefix/libexec/$name"
-            lipo "$binary" -verify_arch arm64 x86_64
+            lipo "$binary" -verify_arch arm64
+            lipo "$binary" -verify_arch x86_64
             codesign --verify --strict --all-architectures \
               --test-requirement '=anchor apple generic and certificate leaf[subject.OU] = "QNHETPLPPW"' "$binary"
           done
