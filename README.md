@@ -1,33 +1,35 @@
-# homebrew-aiherd
+# AIHerd for macOS
 
-Homebrew tap for [aiherd](https://github.com/aiherd-dev/aiherd) — a tool
-that watches terminal panes and auto-detects/auto-approves prompts. The
-question-detection model is embedded in the binary (no Python/uv/venv needed).
+Choose one installation on macOS 14 or later. Both the formula and the
+desktop app provide `aih` on Apple Silicon and Intel Macs.
 
-## Install
+## Install the command line only
+
+```sh
+brew install aiherd-dev/aiherd/aih
+```
+
+This formula puts only `aih` on your PATH. It keeps the terminal helpers
+private and installs no desktop app or login service. If you already have
+AIHerd.app, use its bundled `aih` or uninstall the cask before switching.
+
+To host a tunnel, run `aih serve` and leave it running. Open a second terminal
+and run `aih login`. For SSH, file sharing and local web apps, follow the
+[setup guide and examples](https://aih.dev/#setup).
+
+```sh
+brew upgrade aiherd-dev/aiherd/aih
+brew uninstall aiherd-dev/aiherd/aih
+```
+
+## Install the desktop app
 
 ```sh
 brew install --cask aiherd-dev/aiherd/aiherd
 ```
 
-The cask runs a signed installer package, which lays down:
-
-| Path | What |
-|---|---|
-| `/Applications/AIHerd.app` | native SwiftUI dashboard (universal) |
-| `/usr/local/bin/aih` | the CLI; question-detection and search models are compiled in, and the summarizer LLM runs in-process via llama.cpp |
-
-Then just open AIHerd.app — it launches `aih serve` itself over a Unix socket,
-so no TCP port is taken. To also reach the dashboard from a phone or browser,
-run `aih serve -p 8080` yourself.
-
-Nothing else is required: no `brew tap`, no `brew trust`, no `--no-quarantine`,
-no `xattr` incantation, and no trip through **System Settings → Privacy &
-Security**. The fully-qualified `aiherd-dev/aiherd/aiherd` taps the repo and
-trusts *this cask only* (Homebrew 6 gates third-party tap Ruby, unrelated to
-Gatekeeper); a later commit adding a different cask to the tap stays untrusted.
-
-macOS 14 (Sonoma) or newer, on arm64 (Apple Silicon) or x86_64 (Intel).
+The cask installs AIHerd.app in Applications, links its bundled CLI and starts
+a login service. Open AIHerd.app to view your terminal sessions.
 
 ## What runs offline
 
@@ -55,23 +57,11 @@ MLX repos (`mlx-community/...`) no longer work — that was the old Python engin
 
 ## Signing and notarization
 
-The installer, the app, the CLI and every bundled binary are signed with a
-Developer ID certificate (team `QNHETPLPPW`) and built with the **hardened
-runtime**. Both the `.pkg` and AIHerd.app carry **stapled** notarization
-tickets, so Gatekeeper validates them with no network round-trip. Installer
-payloads also aren't quarantined the way an archive's contents are, so the CLI
-needs no unquarantining either.
+The universal CLI archive and the desktop app are notarized by Apple. The CLI
+and both helpers carry Developer ID signatures from team `QNHETPLPPW`.
+To verify the installed formula, run `brew test aiherd-dev/aiherd/aih`.
 
-Verify any of it yourself:
-
-```sh
-pkgutil --check-signature ~/Downloads/aiherd-*.pkg    # expect: signed by a developer certificate
-codesign -dv --verbose=4 /Applications/AIHerd.app     # expect: flags=0x10000(runtime)
-spctl -a -vvv /Applications/AIHerd.app                # expect: accepted, source=Notarized Developer ID
-xcrun stapler validate /Applications/AIHerd.app       # expect: worked
-```
-
-## Uninstall
+## Uninstall the desktop app
 
 ```sh
 brew uninstall --cask aiherd          # removes the app, CLI and bundled assets

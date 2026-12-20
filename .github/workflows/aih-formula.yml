@@ -1,0 +1,53 @@
+name: Test the aih formula
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Formula/aih.rb
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - name: Install, verify, reinstall and remove the CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          formula=aiherd-dev/aiherd/aih
+          brew tap aiherd-dev/aiherd
+          tap="$(brew --repo aiherd-dev/aiherd)"
+          git -C "$tap" checkout --detach "$GITHUB_SHA"
+          brew install "$formula"
+          brew test "$formula"
+          test "$(command -v aih)" = "$(brew --prefix)/bin/aih"
+          test ! -e "$(brew --prefix)/bin/aih-tty"
+          test ! -e "$(brew --prefix)/bin/aih-fdkeeper"
+          prefix="$(brew --prefix "$formula")"
+          for name in aih aih-tty aih-fdkeeper; do
+            binary="$prefix/libexec/$name"
+            lipo "$binary" -verify_arch arm64 x86_64
+            codesign --verify --strict --all-architectures \
+              --test-requirement '=anchor apple generic and certificate leaf[subject.OU] = "QNHETPLPPW"' "$binary"
+          done
+          brew reinstall "$formula"
+          "$prefix/bin/aih" --version
+          brew uninstall "$formula"
+          test ! -e "$(brew --prefix)/bin/aih"
