@@ -13,6 +13,14 @@ case "$(uname -m)" in
   *) fail 'Linux releases support x86_64 and aarch64 (ARM64).' ;;
 esac
 for tool in curl tar sha256sum awk grep install mktemp seq id; do need "$tool"; done
+# The installed gateway embeds this script and supplies a private staging
+# directory. In that mode never configure the account, signal a service, or
+# choose a version on behalf of the caller.
+stage=${AIHERD_UPDATE_STAGE:-}
+if [ -n "$stage" ]; then
+  [ -d "$stage" ] && [ -n "${AIHERD_VERSION:-}" ] || fail 'Missing update directory or release.'
+  curl() { command curl -q --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 180 --retry-max-time 240 "$@"; }
+fi
 systemd=no
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1 && command -v loginctl >/dev/null 2>&1; then
   systemd=yes
@@ -76,13 +84,27 @@ release_version=$("$work/package/bin/aih" --version)
 printf '%s\n' "$release_version"
 release_version=${release_version#aih }
 
+if [ -n "$stage" ]; then
+  [ "${release_version%%+*}" = "v$version" ] || fail 'The downloaded gateway reports a different version.'
+  for binary in aih aih-tty aih-fdkeeper aih-rdpauth; do
+    install -m 755 "$work/package/bin/$binary" "$stage/$binary"
+  done
+  exit 0
+fi
+
 bindir=${AIHERD_BIN_DIR:-$HOME/.local/bin}
 case "$bindir" in /*) ;; *) fail 'AIHERD_BIN_DIR must be an absolute path.' ;; esac
 mkdir -p "$bindir"
+# Coordinate with a running service installing a phone-requested update.
+exec 9<"$bindir"
+if command -v flock >/dev/null 2>&1; then
+  flock -n 9 || fail 'Another AIHerd installation is in progress.'
+fi
 for binary in aih aih-tty aih-fdkeeper aih-rdpauth; do
   install -m 755 "$work/package/bin/$binary" "$bindir/.$binary-install-$$"
   mv -f "$bindir/.$binary-install-$$" "$bindir/$binary"
 done
+exec 9<&-
 if [ "$systemd" = no ]; then
   printf '\nNo systemd here: AIHerd is installed in %s and runs in the foreground.\n' "$bindir"
   rm -rf "$work"

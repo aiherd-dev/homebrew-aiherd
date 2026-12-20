@@ -9,6 +9,9 @@ signed-in account's gateway.
 .PARAMETER SuggestDesktopUser
 Show the desktop account suggested for this machine service and the evidence
 used to select it. This read-only query can run before installation.
+.PARAMETER Uninstall
+Remove the per-user program files, shortcut and PATH entry. Keeps gateway data.
+For installations made with Setup, use Settings > Apps > Installed apps instead.
 .EXAMPLE
 .\install-windows.ps1 -UserMode
 .EXAMPLE
@@ -23,6 +26,7 @@ param(
     [string]$Version,
     # Install for the current Windows account without creating a system service.
     [switch]$UserMode,
+    [Parameter(Mandatory=$true,ParameterSetName='Remove')][switch]$Uninstall,
     [string]$InstallDir = "$env:ProgramFiles\AIHerd",
     [string]$Root = "$env:ProgramData\AIHerd",
     [ValidatePattern('^[A-Za-z0-9-]+$')][string]$ServiceName = 'AIHerd',
@@ -220,10 +224,11 @@ function Get-AIHDesktopUserSuggestion {
     }
 }
 
+if($Uninstall -and -not $UserMode){throw 'Uninstall requires -UserMode. For a system service, use aih service uninstall.'}
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if(-not $SuggestDesktopUser -and -not $UserMode -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw 'Run this installer in PowerShell as Administrator.'
+    throw 'For this account, run the installer with -UserMode. To install or upgrade the machine service, open PowerShell as Administrator and run it again.'
 }
 $service=$null
 if($SuggestDesktopUser -and $UserMode){throw '-SuggestDesktopUser applies to the machine service. Omit -UserMode.'}
@@ -273,16 +278,16 @@ foreach($path in $checkedPaths) {
 $InstallDir=[IO.Path]::GetFullPath($InstallDir).TrimEnd([char[]]@('\','/'))
 $Root=if($UserMode){$null}else{[IO.Path]::GetFullPath($Root)}
 if(-not $UserMode -and $InstallDir -eq $Root){throw 'The program directory and service data root must differ.'}
-function Add-InstallDirToPath {
-    param([switch]$PerUser,[string]$Directory=$InstallDir,[string]$PreviousDirectory)
+function Update-AIHInstallPath {
+    param([switch]$PerUser,[string]$Directory=$InstallDir,[string[]]$PreviousDirectory)
     $key=if($PerUser){[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')}else{[Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64').OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment',$true)}
     if(-not $key){throw 'Could not open the selected environment registry key.'}
     try {
         $current=[string]$key.GetValue('Path','',[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
         $original=$current
         $target=$Directory.TrimEnd([char[]]@('\','/'))
-        if($PerUser -and $PreviousDirectory -and $PreviousDirectory -ine $Directory){
-            $current=(@($current -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_.Trim().Trim('"')).TrimEnd([char[]]@('\','/')) -ine $PreviousDirectory.TrimEnd([char[]]@('\','/')) }) -join ';')
+        if($PerUser -and $PreviousDirectory -and $Directory -notin $PreviousDirectory){
+            $current=(@($current -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_.Trim().Trim('"')).TrimEnd([char[]]@('\','/')) -notin $PreviousDirectory }) -join ';')
         }
         $present=$false
         foreach($entry in ($current -split ';')) {
@@ -290,15 +295,18 @@ function Add-InstallDirToPath {
             if($expanded -ieq $target){$present=$true;break}
         }
         $updated=$current
-        if(-not $present){
-            $updated=$current.TrimEnd(';')+';'+$Directory
+        if($Directory -and -not $present){
+            # Preserve pre-existing empty entries, including the trailing
+            # separator on a fresh Windows 10 account, across uninstall.
             if(-not $current){$updated=$Directory}
+            elseif($current.EndsWith(';')){$updated=$current+$Directory+';'}
+            else{$updated=$current+';'+$Directory}
         }
         if($updated -ceq $original){return}
         $kind=if($key.GetValueNames() -contains 'Path'){$key.GetValueKind('Path')}else{[Microsoft.Win32.RegistryValueKind]::ExpandString}
         $key.SetValue('Path',$updated,$kind)
     } finally {$key.Dispose()}
-    $env:Path += ';'+$Directory
+    if($Directory){$env:Path += ';'+$Directory}
     # Explorer and other long-lived processes refresh their environment after this message.
     # Registry persistence is sufficient for new sessions if this notification is unavailable.
     try {
@@ -321,8 +329,17 @@ namespace AIHerd {
         Write-Warning "PATH was saved, but Windows did not receive its change notification: $($_.Exception.Message)"
     }
 }
-function Install-AIHCurrentUserPayload {
-    param([Parameter(Mandatory=$true)][string]$Stage,[Parameter(Mandatory=$true)][string]$UiStage,[Parameter(Mandatory=$true)][string]$ArchiveHash)
+function Get-AIHUserShortcut {
+    $defaultInstall=Join-Path $env:LOCALAPPDATA 'Programs\AIHerd'
+    $shortcutName='AIHerd'
+    if($InstallDir -ine $defaultInstall){
+        $hash=[Security.Cryptography.SHA256]::Create()
+        try {$label=([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($InstallDir.ToLowerInvariant())))).Replace('-','').Substring(0,8)}finally{$hash.Dispose()}
+        $shortcutName='AIHerd User '+$label
+    }
+    return Join-Path ([Environment]::GetFolderPath('Programs')) ($shortcutName+'.lnk')
+}
+function Get-AIHPreviousUserDirectory {
     $owner=$identity.User.Value
     $statePath=Join-Path $InstallDir 'user-install.json'
     $previousDirectory=$null
@@ -338,6 +355,61 @@ function Install-AIHCurrentUserPayload {
         if((Split-Path -Parent $candidate) -ine $InstallDir -or (Split-Path -Leaf $candidate) -notmatch '^user-version-[0-9a-f]{64}$'){throw 'Invalid prior user-version directory'}
         $previousDirectory=$candidate
     }
+    return $previousDirectory
+}
+function Assert-AIHRemovableTree($directory) {
+    # Windows PowerShell 5.1 can recurse through directory junctions on removal.
+    foreach($item in Get-ChildItem -LiteralPath $directory -Force){
+        if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw "Refusing to remove a reparse point: $($item.FullName)"}
+        if($item.PSIsContainer){Assert-AIHRemovableTree $item.FullName}
+    }
+}
+if($Uninstall){
+    $selected=Get-AIHPreviousUserDirectory
+    if(-not $selected){throw 'Cannot find a per-user installation for this account.'}
+    # Versions are immutable and remain on disk across upgrades. Never delete
+    # the enclosing directory, gateway data, or anything supplied by metadata.
+    $versions=@(Get-ChildItem -LiteralPath $InstallDir -Force -Directory | Where-Object Name -Match '^user-version-[0-9a-f]{64}$')
+    $paths=@($selected)
+    foreach($versionDir in $versions){
+        if($versionDir.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Refusing a user-version reparse point'}
+        Assert-AIHRemovableTree $versionDir.FullName
+        $paths+=$versionDir.FullName
+    }
+    foreach($process in Get-Process -Name 'AIHerd.Windows','aih','aih-tty','aih-rdpauth' -ErrorAction SilentlyContinue){
+        foreach($directory in $paths){
+            if($process.Path -and $process.Path.StartsWith($directory+'\',[StringComparison]::OrdinalIgnoreCase)){
+                throw 'Close AIHerd and stop its user gateway before uninstalling. Then retry.'
+            }
+        }
+    }
+    $shortcutPath=Get-AIHUserShortcut
+    if(Test-Path -LiteralPath $shortcutPath){
+        $link=(New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+        if($link.TargetPath -in @($paths | ForEach-Object {Join-Path $_ 'ui\AIHerd.Windows.exe'})){
+            Remove-Item -LiteralPath $shortcutPath
+        }
+    }
+    if($InstallDir -ieq (Join-Path $env:LOCALAPPDATA 'Programs\AIHerd')){
+        $run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $name='AIHerd.Windows.UserGateway'
+        $launcher=Join-Path $env:LOCALAPPDATA 'AIHerd\Windows\UserGateway\start-user-gateway.ps1'
+        $current=[Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run',$name,$null)
+        if($current -and $current.EndsWith(' -File "'+$launcher+'"',[StringComparison]::OrdinalIgnoreCase)){
+            Remove-ItemProperty -LiteralPath $run -Name $name
+        }
+    }
+    foreach($versionDir in $versions){Remove-Item -LiteralPath $versionDir.FullName -Recurse -Force}
+    Update-AIHInstallPath -PerUser -Directory '' -PreviousDirectory $paths
+    Remove-Item -LiteralPath (Join-Path $InstallDir 'user-install.json')
+    Write-Host 'Removed AIHerd for this account. Settings and gateway data were preserved.'
+    return
+}
+function Install-AIHCurrentUserPayload {
+    param([Parameter(Mandatory=$true)][string]$Stage,[Parameter(Mandatory=$true)][string]$UiStage,[Parameter(Mandatory=$true)][string]$ArchiveHash)
+    $owner=$identity.User.Value
+    $statePath=Join-Path $InstallDir 'user-install.json'
+    $previousDirectory=Get-AIHPreviousUserDirectory
     # This directory is writable only by this user, SYSTEM and Administrators.
     New-Item -ItemType Directory -Force $InstallDir|Out-Null
     $acl=[Security.AccessControl.DirectorySecurity]::new()
@@ -376,20 +448,14 @@ function Install-AIHCurrentUserPayload {
     }
     $installedHost=Get-Content -Raw -LiteralPath (Join-Path $destination 'ui\service.json')|ConvertFrom-Json
     if(-not $installedHost.user_gateway -or $installedHost.pipe -ne $pipe){throw 'The existing user-version connection metadata is invalid'}
-    Add-InstallDirToPath -PerUser -Directory $destination -PreviousDirectory $previousDirectory
+    Update-AIHInstallPath -PerUser -Directory $destination -PreviousDirectory $previousDirectory
     $temporary=$statePath+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
     try {
         @{schema_version=1;owner_sid=$owner;archive_sha256=$ArchiveHash;directory=$destination;user_gateway=$true}|ConvertTo-Json|Set-Content -Encoding UTF8 $temporary
         if(Test-Path -LiteralPath $statePath){[IO.File]::Replace($temporary,$statePath,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($temporary,$statePath)}
     } finally {if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
-    $defaultInstall=Join-Path $env:LOCALAPPDATA 'Programs\AIHerd'
-    $shortcutName='AIHerd'
-    if($InstallDir -ine $defaultInstall){
-        $hash=[Security.Cryptography.SHA256]::Create()
-        try {$label=([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($InstallDir.ToLowerInvariant())))).Replace('-','').Substring(0,8)}finally{$hash.Dispose()}
-        $shortcutName='AIHerd User '+$label
-    }
-    $shortcutPath=Join-Path ([Environment]::GetFolderPath('Programs')) ($shortcutName+'.lnk')
+    $shortcutPath=Get-AIHUserShortcut
+    $shortcutName=[IO.Path]::GetFileNameWithoutExtension($shortcutPath)
     New-Item -ItemType Directory -Force (Split-Path -Parent $shortcutPath)|Out-Null
     $shell=New-Object -ComObject WScript.Shell
     $shortcut=$shell.CreateShortcut($shortcutPath)
@@ -398,7 +464,7 @@ function Install-AIHCurrentUserPayload {
     $shortcut.Description='AIHerd for this Windows account'
     $shortcut.Save()
     Write-Host "Open $shortcutName from your Start menu to see terminals in this Windows session."
-    Write-Host 'The UI is updated. Any running user gateway continues until you explicitly restart it.'
+    if($previousDirectory){Write-Host 'Any running user gateway continues until you explicitly restart it.'}
     Write-Host ('Gateway executable: '+(Join-Path $destination 'aih.exe'))
     Write-Host 'The selected version is on your user PATH for new terminals. Existing package versions are retained while apps may still use them.'
 }
@@ -477,6 +543,7 @@ try {
     # Invoke-Expression does not create $PSCmdlet, even with CmdletBinding.
     # Parameter binding requires both offline paths when ArchivePath is supplied.
     if(-not $ArchivePath){
+        Write-Host 'Looking up the AIHerd Windows release...'
         if(-not $Version){
             $page=1
             do {
@@ -499,10 +566,12 @@ try {
         $ArchivePath=Join-Path $work $name
         $ChecksumPath="$ArchivePath.sha256"
         try {
+            Write-Host "Downloading AIHerd $Version for Windows. This may take a few minutes..."
             Save-AIHDownload -Uri "$base/$name" -OutFile $ArchivePath
             Save-AIHDownload -Uri "$base/$name.sha256" -OutFile $ChecksumPath
         } catch { throw "Could not download Windows assets for v$Version. Check https://github.com/aiherd-dev/homebrew-aiherd/releases; older releases have no Windows package. $($_.Exception.Message)" }
     }
+    Write-Host 'Checking the SHA-256 checksum and unpacking AIHerd...'
     $expected=((Get-Content -Raw -LiteralPath $ChecksumPath).Trim() -split '\s+')[0]
     if($expected -notmatch '^[0-9a-fA-F]{64}$'){throw 'Invalid release checksum.'}
     if((Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash -ne $expected){throw 'Release checksum mismatch. Nothing was installed.'}
@@ -580,6 +649,7 @@ try {
     }
 
     if($UserMode){
+        Write-Host 'Installing for your Windows account and updating Start and PATH...'
         Install-AIHCurrentUserPayload -Stage $work -UiStage $uiStage -ArchiveHash $expected.ToLowerInvariant()
         return
     }
@@ -676,7 +746,7 @@ try {
         $shortcut.Save()
         Write-Host "Open $shortcutName from the Start menu. The UI connects to the service without elevation."
     }
-    Add-InstallDirToPath
+    Update-AIHInstallPath
     $suffix=if($ServiceName -eq 'AIHerd'){''}else{' --socket \\.\pipe\aiherd-service-'+$ServiceName}
     Write-Host "AIHerd is installed and running with automatic startup."
     Write-Host "aih is available on PATH in new terminals. Open a new PowerShell window to use it."
