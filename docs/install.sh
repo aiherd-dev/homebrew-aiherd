@@ -104,6 +104,47 @@ for binary in aih aih-tty aih-fdkeeper aih-rdpauth; do
   install -m 755 "$work/package/bin/$binary" "$bindir/.$binary-install-$$"
   mv -f "$bindir/.$binary-install-$$" "$bindir/$binary"
 done
+
+# Never source startup files or interpolate an install path into shell code.
+add_path_line() {
+  local file=$1 line=$2
+  if [ -f "$file" ] && grep -Fqx -- "$line" "$file"; then return; fi
+  if [ -L "$file" ] || { [ -e "$file" ] && [ ! -f "$file" ]; } ||
+     ! printf '\n# AIHerd CLI\n%s\n' "$line" >> "$file"; then
+    printf 'Could not update %s. Add ~/.local/bin to your PATH manually.\n' "$file" >&2
+  else
+    printf 'Added ~/.local/bin to PATH in %s\n' "$file"
+  fi
+}
+
+# Let the user's shell expand HOME and PATH when it reads the file.
+# shellcheck disable=SC2016
+configure_path() {
+  [ "$bindir" = "$HOME/.local/bin" ] || return 0
+  [ "$(command -v aih || true)" != "$bindir/aih" ] || return 0
+  local shell=${SHELL:-/bin/bash} profile dir
+  local line='if [ -x "$HOME/.local/bin/aih" ] && [ "$(command -v aih)" != "$HOME/.local/bin/aih" ]; then export PATH="$HOME/.local/bin:$PATH"; fi'
+  case "${shell##*/}" in
+    bash)
+      add_path_line "$HOME/.bashrc" "$line"
+      # Login Bash reads only the first available profile.
+      for profile in .bash_profile .bash_login .profile; do
+        if [ -f "$HOME/$profile" ]; then break; fi
+      done
+      add_path_line "$HOME/$profile" "$line" ;;
+    zsh) add_path_line "${ZDOTDIR:-$HOME}/.zshrc" "$line" ;;
+    fish)
+      dir=${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d
+      if mkdir -p "$dir"; then
+        add_path_line "$dir/aih.fish" 'if test -x "$HOME/.local/bin/aih"; and not command -s aih | string match -q -- "$HOME/.local/bin/aih"; set -gx PATH "$HOME/.local/bin" $PATH; end'
+      fi ;;
+    *) add_path_line "$HOME/.profile" "$line" ;;
+  esac
+  # The curl pipeline runs in a child process, so the caller needs this once.
+  printf '\nFor this terminal, run:\n  export PATH="$HOME/.local/bin:$PATH"\n'
+}
+
+configure_path
 exec 9<&-
 if [ "$systemd" = no ]; then
   printf '\nNo systemd here: AIHerd is installed in %s and runs in the foreground.\n' "$bindir"
@@ -125,7 +166,7 @@ if [ "$linger" != yes ]; then
 fi
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
-for attempt in $(seq 1 30); do
+for _ in $(seq 1 30); do
   if systemctl --user show-environment >/dev/null 2>&1; then break; fi
   sleep 1
 done
@@ -177,7 +218,7 @@ else
 fi
 
 ready=no
-for attempt in $(seq 1 60); do
+for _ in $(seq 1 60); do
   pid=$(main_pid)
   if [ "$pid" != 0 ] && [ "$pid" != "$previous_pid" ] &&
      [ "$(api --max-time 2 http://localhost/api/version 2>/dev/null)" = "$release_version" ]; then
@@ -208,11 +249,9 @@ if [ "$#" -gt 0 ]; then
   trap - EXIT
   exec "$bindir/aih" "$@"
 fi
-# The installer cannot change the calling shell's search path.
-if [ "$(command -v aih || true)" = "$bindir/aih" ]; then
+# Custom install directories are left out of shell startup files.
+if [ "$bindir" = "$HOME/.local/bin" ] || [ "$(command -v aih || true)" = "$bindir/aih" ]; then
   cli=aih
-elif [ "$bindir" = "$HOME/.local/bin" ]; then
-  cli='~/.local/bin/aih'
 else
   printf -v cli '%q' "$bindir/aih"
 fi
