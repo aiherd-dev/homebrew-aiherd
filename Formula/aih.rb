@@ -1,8 +1,8 @@
 class Aih < Formula
   desc "Tunnel SSH, local web services and shared files over HTTP"
   homepage "https://aih.dev/"
-  url "https://github.com/aiherd-dev/homebrew-aiherd/releases/download/aih-v6.0.14/aih-6.0.14-macos.zip"
-  sha256 "79b573229fa94dd8d89cc1651c53be3749762a35f09cb7a809c25c5e69371bf5"
+  url "https://github.com/aiherd-dev/homebrew-aiherd/releases/download/aih-v6.0.15/aih-6.0.15-macos.zip"
+  sha256 "5312748880684b7a9f116567b16f197245a1ff1d5c69c30316dfe39b18be2323"
 
   depends_on macos: :sonoma
 
@@ -20,7 +20,7 @@ class Aih < Formula
     <<~EOS
       To host a tunnel, run aih serve and keep it running.
       In a second terminal, sign in through the running gateway.
-        aih login --socket "$(getconf DARWIN_USER_TEMP_DIR)aiherd.sock"
+        aih login
     EOS
   end
 
