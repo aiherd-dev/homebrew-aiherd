@@ -107,13 +107,28 @@ done
 
 # Never source startup files or interpolate an install path into shell code.
 add_path_line() {
-  local file=$1 line=$2
-  if [ -f "$file" ] && grep -Fqx -- "$line" "$file"; then return; fi
-  if [ -L "$file" ] || { [ -e "$file" ] && [ ! -f "$file" ]; } ||
-     ! printf '\n# AIHerd CLI\n%s\n' "$line" >> "$file"; then
-    printf 'Could not update %s. Add ~/.local/bin to your PATH manually.\n' "$file" >&2
+  local file=$1 line=$2 previous=$3 number
+  if [ -L "$file" ] || { [ -e "$file" ] && [ ! -f "$file" ]; }; then
+    printf 'Skipping %s. Add ~/.local/bin to PATH manually if needed.\n' "$file" >&2
+    return
+  fi
+  if [ -f "$file" ]; then
+    # Upgrade only the unmodified two-line block from the previous installer.
+    if ! number=$(awk -v old="$previous" 'marker && $0 == old {print NR; exit} {marker = ($0 == "# AIHerd CLI")}' "$file"); then
+      printf 'Could not read %s. Leaving it unchanged.\n' "$file" >&2
+      return
+    fi
+    if [ -n "$number" ]; then
+      sed -i "${number}c\\$line" "$file" || printf 'Could not update %s.\n' "$file" >&2
+      return
+    fi
+    if grep -Fqx -- "$line" "$file"; then return; fi
+  fi
+  if [[ ":$PATH:" == *":$bindir:"* ]]; then return; fi
+  if printf '\n# AIHerd CLI\n%s\n' "$line" >> "$file"; then
+    printf 'Appended ~/.local/bin to PATH in %s\n' "$file"
   else
-    printf 'Added ~/.local/bin to PATH in %s\n' "$file"
+    printf 'Could not update %s. Add ~/.local/bin to your PATH manually.\n' "$file" >&2
   fi
 }
 
@@ -121,27 +136,32 @@ add_path_line() {
 # shellcheck disable=SC2016
 configure_path() {
   [ "$bindir" = "$HOME/.local/bin" ] || return 0
-  [ "$(command -v aih || true)" != "$bindir/aih" ] || return 0
   local shell=${SHELL:-/bin/bash} profile dir
-  local line='if [ -x "$HOME/.local/bin/aih" ] && [ "$(command -v aih)" != "$HOME/.local/bin/aih" ]; then export PATH="$HOME/.local/bin:$PATH"; fi'
+  local previous='if [ -x "$HOME/.local/bin/aih" ] && [ "$(command -v aih)" != "$HOME/.local/bin/aih" ]; then export PATH="$HOME/.local/bin:$PATH"; fi'
+  local line='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$PATH:$HOME/.local/bin" ;; esac'
   case "${shell##*/}" in
     bash)
-      add_path_line "$HOME/.bashrc" "$line"
+      add_path_line "$HOME/.bashrc" "$line" "$previous"
       # Login Bash reads only the first available profile.
       for profile in .bash_profile .bash_login .profile; do
         if [ -f "$HOME/$profile" ]; then break; fi
       done
-      add_path_line "$HOME/$profile" "$line" ;;
-    zsh) add_path_line "${ZDOTDIR:-$HOME}/.zshrc" "$line" ;;
+      add_path_line "$HOME/$profile" "$line" "$previous" ;;
+    zsh) add_path_line "${ZDOTDIR:-$HOME}/.zshrc" "$line" "$previous" ;;
     fish)
       dir=${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d
-      if mkdir -p "$dir"; then
-        add_path_line "$dir/aih.fish" 'if test -x "$HOME/.local/bin/aih"; and not command -s aih | string match -q -- "$HOME/.local/bin/aih"; set -gx PATH "$HOME/.local/bin" $PATH; end'
+      if [[ ":$PATH:" != *":$bindir:"* ]] || [ -f "$dir/aih.fish" ]; then
+        previous='if test -x "$HOME/.local/bin/aih"; and not command -s aih | string match -q -- "$HOME/.local/bin/aih"; set -gx PATH "$HOME/.local/bin" $PATH; end'
+        if mkdir -p "$dir"; then
+          add_path_line "$dir/aih.fish" 'if not contains -- "$HOME/.local/bin" $PATH; set -gx PATH $PATH "$HOME/.local/bin"; end' "$previous"
+        fi
       fi ;;
-    *) add_path_line "$HOME/.profile" "$line" ;;
+    *) add_path_line "$HOME/.profile" "$line" "$previous" ;;
   esac
   # The curl pipeline runs in a child process, so the caller needs this once.
-  printf '\nFor this terminal, run:\n  export PATH="$HOME/.local/bin:$PATH"\n'
+  if [[ ":$PATH:" != *":$bindir:"* ]]; then
+    printf '\nFor this terminal, run:\n  export PATH="$PATH:$HOME/.local/bin"\n'
+  fi
 }
 
 configure_path
@@ -250,7 +270,8 @@ if [ "$#" -gt 0 ]; then
   exec "$bindir/aih" "$@"
 fi
 # Custom install directories are left out of shell startup files.
-if [ "$bindir" = "$HOME/.local/bin" ] || [ "$(command -v aih || true)" = "$bindir/aih" ]; then
+current=$(command -v aih || true)
+if [ "$current" = "$bindir/aih" ] || { [ -z "$current" ] && [ "$bindir" = "$HOME/.local/bin" ]; }; then
   cli=aih
 else
   printf -v cli '%q' "$bindir/aih"

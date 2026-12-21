@@ -76,7 +76,7 @@
           <p>The herd runs in the background with systemd, including after logout and reboot. The installer may ask for sudo to keep the service running after logout. Models download when first needed.</p>
           <p>Sign in to expose your herd. Open the printed sign-in URL on your phone or another computer.</p>
           <div class="install-command">
-            <pre><code id="linux-login-cmd">export PATH="$HOME/.local/bin:$PATH"
+            <pre><code id="linux-login-cmd">export PATH="$PATH:$HOME/.local/bin"
 aih login</code></pre>
             <button type="button" data-target="linux-login-cmd" aria-label="Copy the Linux login commands" title="Copy" class="copy-command">⧉</button>
           </div>
