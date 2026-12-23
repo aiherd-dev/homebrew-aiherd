@@ -638,7 +638,7 @@ try {
             }
             $currentSession=[Diagnostics.Process]::GetCurrentProcess().SessionId
             if(-not $captureMode -and -not $Scratch -and $currentSession -gt 0 -and -not [Console]::IsInputRedirected){
-                Write-Host "AIHerd can show ordinary terminals belonging to $accountName on this PC and on devices paired with this herd. Control also permits sending commands. Open dashboard listeners will require pairing."
+                Write-Host "AIHerd can show ordinary terminals and Claude Desktop conversations belonging to $accountName on this PC and on devices paired with this herd. Control also permits sending commands and messages to Claude. Open dashboard listeners will require pairing."
                 $choice=Read-Host 'Choose V to allow viewing, C to allow viewing and control, or Enter for service only'
                 $captureMode=switch($choice.Trim().ToUpperInvariant()){'V'{'View'} 'C'{'Control'} ''{'Off'} default{throw 'Unknown desktop authorization choice.'}}
             }
