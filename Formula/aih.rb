@@ -1,8 +1,8 @@
 class Aih < Formula
   desc "Tunnel SSH, local web services and shared files over HTTP"
   homepage "https://aih.dev/"
-  url "https://github.com/aiherd-dev/homebrew-aiherd/releases/download/aih-v6.0.16/aih-6.0.16-macos.zip"
-  sha256 "cf99036b03af6737987b7274d707b50d40d5d7714ddd375d0ceb47dad9dc06e9"
+  url "https://github.com/aiherd-dev/homebrew-aiherd/releases/download/aih-v6.0.17/aih-6.0.17-macos.zip"
+  sha256 "5fc84ac6ae84f01e3989481ef9308dff4d94553a133518e3832881778542ea47"
 
   depends_on macos: :sonoma
 
