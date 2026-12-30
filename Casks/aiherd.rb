@@ -9,10 +9,10 @@ cask "aiherd" do
   native_arm = Hardware::CPU.physical_cpu_arm64?
   arch = native_arm ? "aarch64" : "x86_64"
 
-  version "6.0.17"
+  version "0.7.0"
   shas = {
-    arm:   "63e3a8a5845466738fd94934201601e730e25de55d0b9c91fa9e4825fc80c080",
-    intel: "b4baa10d033ff0a22c52724de218c7d52aa4f9f852376b8b3c08cf27ade87922",
+    arm:   "2a6fe571c8cb06799b9a1ec75feba302150768c2ce770db5f44ef49824dbc9d9",
+    intel: "49bfe6781ccad02a9224f5d64dd963355fe305a2f19ecd9694ca1e997a08835f",
   }
   sha256 native_arm ? shas[:arm] : shas[:intel]
 
