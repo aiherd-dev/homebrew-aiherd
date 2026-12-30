@@ -3,6 +3,7 @@ class Aih < Formula
   homepage "https://aih.dev/"
   url "https://github.com/aiherd-dev/homebrew-aiherd/releases/download/aih-v0.7.0/aih-0.7.0-macos.zip"
   sha256 "02677ff1c51b10275d4cf27105064e16432afab6146ce951ea00a2f968a261e0"
+  version_scheme 1
 
   depends_on macos: :sonoma
 
