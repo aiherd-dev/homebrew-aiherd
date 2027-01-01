@@ -1,6 +1,6 @@
 cask "aihc" do
-  version "7.0.0"
-  sha256 "c56fa95bfbfb45f1b9f466589ec1a969519d86e936216e64a9888317f40ba243"
+  version "7.0.1"
+  sha256 "90b73955ebf33557f1028114da52a40ef2982924c943fad8d2b83bbff62c606d"
 
   url "https://github.com/aiherd-dev/homebrew-aiherd/releases/download/aihc-v#{version}/aihc-#{version}-macos.zip"
   name "AIHerd Client"
