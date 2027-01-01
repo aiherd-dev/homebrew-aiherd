@@ -1,368 +1,292 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<link rel="canonical" href="https://aiherd.dev/">
-<title>AIHerd — access your laptop AI from your mobile</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Access your laptop AI from your mobile without changing your workflow. Keep working in VS Code, cmux, or Cursor and send a prompt to your coding agents on the go.">
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="icon" type="image/png" href="img/icon.png">
-<link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/site.css?v=56f2ff1cd1cc">
-<link rel="stylesheet" href="css/features.css?v=b7d164e47d42">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIHerd — A modern remote desktop</title>
+  <meta name="description" content="Access your machine from your phone, the CLI, macOS, Windows, or Linux. Open your desktop, reconnect to a terminal, and check in on your coding agents.">
+  <link rel="canonical" href="https://aiherd.dev/">
+  <meta property="og:title" content="AIHerd — A modern remote desktop">
+  <meta property="og:description" content="Access your machine from your phone, the CLI, macOS, Windows, or Linux.">
+  <meta property="og:image" content="https://aiherd.dev/img/meadow.webp">
+  <meta property="og:url" content="https://aiherd.dev/">
+  <link rel="icon" href="favicon.ico" sizes="64x64">
+  <link rel="icon" href="img/icon.png" type="image/png" sizes="256x256">
+  <link rel="apple-touch-icon" href="img/icon.png">
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <script defer src="site.js"></script>
 </head>
-<body class="bg-white text-gray-900 antialiased dark:bg-gray-900 dark:text-white">
-
-<header class="sticky top-0 z-20 border-b border-gray-200 bg-white/90 backdrop-blur dark:border-gray-700 dark:bg-gray-900/90">
-  <nav class="main-nav mx-auto flex max-w-screen-xl items-center justify-between px-4 py-3 lg:px-6">
-    <a href="#top" class="flex items-center gap-2">
-      <img src="img/icon.png" class="h-8 w-8" alt="">
-      <span class="text-xl font-semibold">AIHerd</span>
-    </a>
-    <div class="section-links">
-      <a href="#install">Laptop setup</a>
-      <a href="#story">Typical Use Case</a>
-      <a href="#beta">Mobile apps</a>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="desktop" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect x="5.5" y="1.75" width="13" height="20.5" rx="3"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="shell" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="17" rx="3"/><path d="m6.5 9 3 3-3 3M13 15h4"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.8 1c.1 1.4-.5 2.8-1.3 3.7-.8 1-2.2 1.8-3.6 1.7-.2-1.3.5-2.8 1.3-3.7A5.6 5.6 0 0 1 16.8 1Zm3.9 16.1c-.5 1.3-1.2 2.6-2.1 3.8-1 1.3-1.9 2.3-3.4 2.2-1.3-.1-1.9-.9-3.6-.9-1.6 0-2.4.9-3.6.9-1.4 0-2.4-1.2-3.3-2.5-2.4-3.5-4.1-9.7-.8-12.6a5.6 5.6 0 0 1 4-1.5c1.5 0 2.9 1 3.9 1 1 0 2.8-1.2 4.7-1.1 1.8.1 3.1.8 4.1 2.2-3.3 2.2-3 6.7.1 8.5Z"/></symbol>
+  <symbol id="windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h9.2v9.2H2Zm10.8 0H22v9.2h-9.2ZM2 12.8h9.2V22H2Zm10.8 0H22V22h-9.2Z"/></symbol>
+  <symbol id="linux" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M11.5.6c-3.1 0-4.4 2.4-4.4 5 0 2-.1 3.6-1.9 6-1.2 1.6-2 3.5-1.9 5.1l-1.7 3.2c-.6 1.3.3 1.9 1.5 2l4.3 1.4a2.2 2.2 0 0 0 2.6-.9h4a2.1 2.1 0 0 0 2.7.9l4.4-1.5c1.2-.4 1.9-1.2 1-2.3l-1.8-2.9c.3-2.2-1.8-5.1-3.1-7.1-1-1.6-.6-4-1.2-6.1C15.4 1.5 14 .6 11.5.6ZM8.7 9.1l2.5 1.1 3.1-1.4c.1 2.3 3.9 5.4 2 9.1l-2.2 2.7h-4L7.1 17c-1.5-2.3 1.3-5.7 1.6-7.9Z"/>
+    <path fill="white" stroke="none" d="M9 6.5q-1-3.4 1.3-2.9 1 .3.9 2.4Zm3.2-.5q-.1-3.4 2-2.4 1 .6.2 2.9ZM8.4 7.7l2.9-1.1 3.5 1.1-3.4 1.6Z"/>
+  </symbol>
+  <symbol id="android" viewBox="0 0 24 24"><path d="m5 3.8 2.4 4.1M19 3.8l-2.4 4.1" stroke-width="1.3"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M.5 17.9a11.5 11.5 0 0 1 23 0Zm5.4-5a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0Zm10 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 0 0-2.2 0Z"/></symbol>
+  <symbol id="play-store" viewBox="0 0 24 24" stroke="none">
+    <path fill="#42a5f5" d="M3 1.2Q2 1.6 2 3v18q0 1.1 1 1.8L14 12Z"/>
+    <path fill="#39bc71" d="M3 1.2Q4 .5 5.5 1.4l12.1 7L14 12Z"/>
+    <path fill="#ffcb40" d="m17.6 8.4 4.3 2.4q1.4 1.1 0 2.4l-4.3 2.4L14 12Z"/>
+    <path fill="#ef5350" d="M3 22.8q1 .6 2.5-.2l12.1-7L14 12Z"/>
+  </symbol>
+</svg>
+<header>
+  <nav class="wrap topbar" aria-label="Main navigation">
+    <a class="brand" href="#top"><img class="app-icon" src="img/icon.png" width="44" height="44" alt="">AIHerd</a>
+    <button class="menu" aria-controls="links" aria-label="Menu" aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 17h18"/></svg>
+    </button>
+    <div id="links" class="nav-links">
+      <a href="#features">Features</a>
+      <a href="https://aiherd.dev/access/">Remote access</a>
+      <a href="https://aiherd.dev/private/">Private deployment</a>
+      <a href="#mobile">Mobile apps</a>
     </div>
+    <a class="web-link" href="https://web.aiherd.dev/">Open web app <svg aria-hidden="true"><use href="#external"/></svg></a>
   </nav>
 </header>
-
-<main id="top">
-
-<section class="hero">
-  <h1>Access your laptop AI<br class="hidden sm:block"> from your mobile</h1>
-  <p>Without changing your existing workflow, ask the herd on the go. Keep working in cmux, Cursor, or VS Code, and send the next prompt from your phone.</p>
-  <div class="hero-actions">
-    <a href="#install" class="primary-action">Install on your laptop</a>
-    <a href="#beta" class="secondary-action">Get the mobile app</a>
-  </div>
-</section>
-
-<section id="install" class="quick-install" aria-labelledby="laptop-setup-heading">
-  <div class="compact-wrap">
-    <div class="install-heading">
-      <h2 id="laptop-setup-heading">Install on your laptop</h2>
-      <div role="tablist" aria-label="Installation platform" class="install-tabs">
-        <button id="mac-tab" type="button" role="tab" aria-controls="mac-install" aria-selected="true" tabindex="0" class="install-tab" data-platform="mac">macOS</button>
-        <button id="linux-tab" type="button" role="tab" aria-controls="linux-install" aria-selected="false" tabindex="-1" class="install-tab" data-platform="linux">Linux</button>
-        <button id="windows-tab" type="button" role="tab" aria-controls="windows-install" aria-selected="false" tabindex="-1" class="install-tab" data-platform="windows">Windows</button>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <picture>
+      <source media="(max-width: 700px)" srcset="img/meadow-mobile.webp">
+      <img src="img/meadow.webp" width="2001" height="786" alt="" fetchpriority="high">
+    </picture>
+    <div class="wrap intro">
+      <h1 id="hero-title">A modern<br>remote desktop.</h1>
+      <p>Access your machine from your phone, the CLI, macOS, Windows, or Linux.</p>
+      <div class="actions">
+        <a class="button solid" href="#install"><svg aria-hidden="true"><use href="#download"/></svg>Download AIHerd</a>
+        <a class="button watch" href="video/access-remote-pane.mp4" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M9.6 7.5v9l7.2-4.5Z"/></svg>Watch demo
+        </a>
       </div>
     </div>
-    <div id="mac-install" role="tabpanel" aria-labelledby="mac-tab">
-      <div class="install-command">
-        <pre><code id="install-cmd">brew install --cask aiherd-dev/aiherd/aiherd</code></pre>
-        <button type="button" data-target="install-cmd" aria-label="Copy the macOS install command" title="Copy" class="copy-command">⧉</button>
-      </div>
-      <p class="install-requirements">Homebrew · macOS 14+ · Apple Silicon or Intel</p>
-      <details class="install-details">
-        <summary>Setup, pairing &amp; updates</summary>
-        <div class="install-detail-copy">
-          <p>Install <a href="https://brew.sh/">Homebrew</a> first if needed. Open AIHerd from Applications; it starts the herd automatically. Pair your phone using the app's herd connection menu.</p>
-          <p>Update with <code>brew upgrade --cask aiherd</code>.</p>
-          <p>Without Homebrew, download the signed macOS <code>.pkg</code> for Apple Silicon (aarch64) or Intel (x86_64) from <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases/latest">the latest release</a>.</p>
-        </div>
-      </details>
+  </section>
+  <nav class="platforms" aria-label="Get AIHerd for your platform">
+    <div class="wrap">
+      <a href="?platform=mac#install" data-install="mac"><svg aria-hidden="true"><use href="#apple"/></svg>macOS</a>
+      <a href="?platform=windows#install" data-install="windows"><svg aria-hidden="true"><use href="#windows"/></svg>Windows</a>
+      <a href="?platform=linux#install" data-install="linux"><svg aria-hidden="true"><use href="#linux"/></svg>Linux</a>
+      <a href="https://apps.apple.com/app/aiherd/id6802066737"><svg aria-hidden="true"><use href="#phone"/></svg>iOS</a>
+      <a href="https://play.google.com/store/apps/details?id=dev.aiherd.app"><svg aria-hidden="true"><use href="#android"/></svg>Android</a>
+      <a href="?platform=cli#install" data-install="cli"><svg aria-hidden="true"><use href="#shell"/></svg>CLI</a>
     </div>
-    <div id="linux-install" role="tabpanel" aria-labelledby="linux-tab" hidden>
-      <div class="install-command">
-        <pre><code id="linux-install-cmd">curl -fsSL https://aiherd.dev/install.sh | bash</code></pre>
-        <button type="button" data-target="linux-install-cmd" aria-label="Copy the Linux install command" title="Copy" class="copy-command">⧉</button>
-      </div>
-      <p class="install-requirements">Run as your normal user · systemd · x86_64 / ARM64</p>
-      <details class="install-details">
-        <summary>Setup, pairing &amp; updates</summary>
-        <div class="install-detail-copy">
-          <p>The herd runs in the background with systemd, including after logout and reboot. The installer may ask for sudo to keep the service running after logout. Models download when first needed.</p>
-          <p>Sign in to expose your herd. Open the printed sign-in URL on your phone or another computer.</p>
-          <div class="install-command">
-            <pre><code id="linux-login-cmd">export PATH="$PATH:$HOME/.local/bin"
-aih login</code></pre>
-            <button type="button" data-target="linux-login-cmd" aria-label="Copy the Linux login commands" title="Copy" class="copy-command">⧉</button>
-          </div>
-          <p>Add your mobile device, then scan the QR code or open the link and approve pairing in the terminal.</p>
-          <div class="install-command">
-            <pre><code id="linux-join-cmd">aih join</code></pre>
-            <button type="button" data-target="linux-join-cmd" aria-label="Copy the mobile pairing command" title="Copy" class="copy-command">⧉</button>
-          </div>
-          <p>Run the install command again to upgrade. Check the service with <code>systemctl --user status aih.service</code>; read logs with <code>journalctl --user -u aih.service -f</code>.</p>
-          <p><a href="install.sh">Read the installer</a> · <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases/latest">Release downloads</a></p>
-        </div>
-      </details>
-    </div>
-    <div id="windows-install" role="tabpanel" aria-labelledby="windows-tab" hidden>
-      <div class="install-command">
-        <pre><code id="windows-install-cmd">irm https://aiherd.dev/install.ps1 | iex</code></pre>
-        <button type="button" data-target="windows-install-cmd" aria-label="Copy the Windows install command" title="Copy" class="copy-command">⧉</button>
-      </div>
-      <p class="install-requirements">PowerShell as Administrator · x64 Windows 10 1809+ / Server 2019+</p>
-      <details class="install-details">
-        <summary>Setup, pairing &amp; updates</summary>
-        <div class="install-detail-copy">
-          <p>The installer verifies the download checksum, installs into Program Files, and starts the service at boot. Run the install command again to upgrade.</p>
-          <p>Keep PowerShell elevated to sign in and pair your phone. Complete browser sign-in, then scan the QR code and approve pairing in the terminal.</p>
-          <div class="install-command">
-            <pre><code id="windows-login-cmd">aih login
-aih join</code></pre>
-            <button type="button" data-target="windows-login-cmd" aria-label="Copy the Windows sign-in and pairing commands" title="Copy" class="copy-command">⧉</button>
-          </div>
-          <p>During installation, choose View to see your terminals or Control to also send input from paired devices. Then open AIHerd from the Start menu. Live shows existing Windows Terminal tabs running under your ordinary Windows account. Upgrades keep existing phone pairings. RDP must already be enabled. Model summaries are not available on Windows.</p>
-          <p><a href="install.ps1">Read the installer</a> · <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases">Release downloads</a></p>
-        </div>
-      </details>
-    </div>
-  </div>
-</section>
+  </nav>
 
-<section id="story" class="story-section" aria-labelledby="story-heading">
-  <div class="story-wrap">
-    <header class="story-intro">
-      <p class="story-eyebrow">One project. The same sessions.</p>
-      <h2 id="story-heading">Build at your desk.<br>Keep going anywhere.</h2>
-      <p>You're building Trailboard, a small launch checklist. Claude handles the app in cmux. A second session in Cursor writes the tests. Here's how the work follows you through the day.</p>
-    </header>
-
-    <article id="local-agents" class="story-step" aria-labelledby="desk-heading">
-      <div class="story-copy">
-        <p class="story-eyebrow">01 / At your desk</p>
-        <h3 id="desk-heading">Start where you already work.</h3>
-        <p>Open Claude Code in cmux and start a Cursor session alongside it. Ask Claude to build the checklist and Cursor to cover the task counts with tests. AIHerd follows both sessions in the tools you already use.</p>
-      </div>
-      <div class="story-pair">
-        <figure class="story-media">
-          <a href="img/story/cmux-claude.png" target="_blank" rel="noopener" aria-label="Open the full cmux screenshot"><img src="img/story/cmux-claude.png" width="2360" height="1520" alt="Claude Code in a dedicated cmux workspace explains the Trailboard app it built and asks what to add next" loading="lazy"></a>
-          <figcaption>Claude builds Trailboard in cmux.</figcaption>
-        </figure>
-        <figure class="story-media">
-          <a href="img/story/cursor-tests.png" target="_blank" rel="noopener" aria-label="Open the full Cursor screenshot"><img src="img/story/cursor-tests.png" width="2560" height="1600" alt="The actual Cursor conversation shows test_tasks.py added and all five Trailboard tests passing" loading="lazy"></a>
-          <figcaption>Cursor adds five tests. All five pass.</figcaption>
-        </figure>
-      </div>
-    </article>
-
-    <article id="remote-access" class="story-step story-mobile" aria-labelledby="phone-heading">
-      <div class="story-copy">
-        <p class="story-eyebrow">02 / Away from your desk</p>
-        <h3 id="phone-heading">Check in from your phone.</h3>
-        <p>You step out. Open the AIHerd mobile app and see the same Claude and Cursor sessions. Claude has finished the first version and asks what to do next.</p>
-        <p>Send a follow-up: “Add localStorage persistence so the checklist survives a reload.” The prompt goes back to Claude in the original cmux session.</p>
-        <p class="story-outcome">Your laptop keeps doing the work. Your phone keeps it moving.</p>
-      </div>
-      <div class="story-phones">
-        <figure class="story-media story-phone">
-          <a href="img/story/mobile-sessions.png" target="_blank" rel="noopener" aria-label="Open the full mobile session list"><img src="img/story/mobile-sessions.png" width="1206" height="2622" alt="The native AIHerd iPhone app lists the original cmux Claude session and Cursor agent session from the isolated demo herd" loading="lazy"></a>
-          <figcaption>Both sessions in the native mobile app.</figcaption>
-        </figure>
-        <figure class="story-media story-phone">
-          <a href="img/story/mobile-followup.png" target="_blank" rel="noopener" aria-label="Open the full mobile follow-up screenshot"><img src="img/story/mobile-followup.png" width="1206" height="2622" alt="The native AIHerd iPhone app displays Claude's Trailboard session and the follow-up asking for saving across reloads" loading="lazy"></a>
-          <figcaption>A follow-up for the same Claude session.</figcaption>
-        </figure>
-      </div>
-    </article>
-
-    <article class="story-step" aria-labelledby="ssh-heading">
-      <div class="story-copy">
-        <p class="story-eyebrow">03 / At another laptop</p>
-        <h3 id="ssh-heading">Your shell survives a change of IP.</h3>
-        <p>Open a shell on your development machine and run the tests against the files your agents changed. All standard tools that use SSH work too, including <code>scp</code>, <code>rsync</code>, and even <code>git</code>.</p>
-        <pre class="story-command"><code>aih ssh demo-laptop
-cd ~/trailboard
-python3 -m unittest -v</code></pre>
-        <p>Switch Wi-Fi or move to a hotspot: your shell keeps running on the herd. <code>aih ssh</code> retries and resumes the same session when connectivity returns, even if your client IP changed.</p>
-        <p>The red banner shows the interruption and retry status. It clears when the connection recovers, and you carry on in the same shell.</p>
-        <details class="story-extra"><summary>How recovery works</summary><p>The remote herd must keep running. The CLI reconnects to it and resumes the existing SSH session, without requiring a fixed client IP.</p></details>
-      </div>
-      <div class="ssh-media">
-        <figure class="story-media">
-          <a href="img/story/ssh-reconnecting.png" target="_blank" rel="noopener" aria-label="Open the full SSH reconnecting banner screenshot"><img src="img/story/ssh-reconnecting.png" width="2200" height="960" alt="Actual red aih ssh connection is stalled banner during an injected network outage, showing elapsed time and automatic retry status" loading="lazy"></a>
-          <figcaption>Real SSH banner during a controlled outage on a scratch herd. The same shell resumed afterward.</figcaption>
-        </figure>
-        <details class="story-extra"><summary>See the five passing tests</summary>
-      <figure class="story-media">
-        <a href="img/story/ssh-tests.png" target="_blank" rel="noopener" aria-label="Open the full SSH test screenshot"><img src="img/story/ssh-tests.png" width="1440" height="900" alt="A separate Linux client connects to demo-laptop with aih ssh and runs all five Trailboard unit tests successfully" loading="lazy"></a>
-        <figcaption>Actual test output over AIHerd SSH from a separate Linux client.</figcaption>
-      </figure>
-        </details>
-      </div>
-    </article>
-
-    <article class="story-step" aria-labelledby="rdp-heading">
-      <div class="story-copy">
-        <p class="story-eyebrow">04 / Time to try the app</p>
-        <h3 id="rdp-heading">Open the desktop. See what they built.</h3>
-        <p>Trailboard is also running on your Linux test VM. Connect with <code>aih rdp</code> and try the app in its browser: move a task, add another, and check how the result feels.</p>
-        <pre class="story-command"><code>aih rdp demo-linux</code></pre>
-        <p class="story-note">RDP opens a Linux or Windows herd's desktop. For your Mac's desktop, use <code>aih vnc demo-laptop</code>.</p>
-      </div>
-      <figure class="story-media">
-        <a href="img/story/rdp-app.png" target="_blank" rel="noopener" aria-label="Open the full RDP desktop screenshot"><img src="img/story/rdp-app.png" width="1440" height="900" alt="A real Linux scratch VM desktop viewed through aih rdp, with the agent-built Trailboard checklist running in its browser" loading="lazy"></a>
-        <figcaption>The real app on an isolated Linux desktop, viewed through AIHerd RDP.</figcaption>
-      </figure>
-    </article>
-
-    <article class="story-step" aria-labelledby="pane-heading">
-      <div class="story-copy">
-        <p class="story-eyebrow">05 / In a Linux VM</p>
-        <h3 id="pane-heading">Your sessions, from a terminal.</h3>
-        <p>Later, you're working in a Linux VM. Use the pane picker to find your laptop's Claude or Cursor session, open it, read its output, and send the next prompt.</p>
-        <pre class="story-command"><code>aih remote demo-laptop pane</code></pre>
-        <p class="story-note"><code>aih pane</code> opens the local herd. <code>aih remote demo-laptop pane</code> reaches the saved laptop connection.</p>
-      </div>
-      <figure class="story-media">
-        <a href="img/story/linux-pane.png" target="_blank" rel="noopener" aria-label="Open the full Linux pane screenshot"><img src="img/story/linux-pane.png" width="1440" height="900" alt="The original Cursor agent conversation is opened in a Linux VM terminal using aih remote demo-laptop pane, with live output and a command input line" loading="lazy"></a>
-        <figcaption>The original Cursor session, opened from the Linux VM's terminal.</figcaption>
-      </figure>
-    </article>
-
-    <div class="story-ending">
-      <p>Back at your desk, continue in the same cmux and Cursor sessions.</p>
-      <a href="#install">Set up your laptop <span aria-hidden="true">→</span></a>
-    </div>
-    <p class="story-provenance">Real screenshots from isolated demo herds, including the native iPhone app in iOS Simulator and a Linux VM. Click any screenshot to enlarge.</p>
-  </div>
-</section>
-
-
-
-
-<section id="beta" class="mobile-setup" aria-labelledby="phone-setup-heading">
-  <div class="compact-wrap">
-    <h2 id="phone-setup-heading">Get the mobile app</h2>
-    <p class="mobile-intro">Install AIHerd on your computer, then scan its pairing QR code and approve the connection.</p>
-    <div class="download-cards">
-      <div class="download-card">
-        <h3>iPhone and iPad</h3>
-        <a href="https://apps.apple.com/app/aiherd/id6802066737" class="primary-action">View on the App Store</a>
-      </div>
-      <div class="download-card">
-        <h3>Android beta</h3>
-        <ol><li><a href="https://groups.google.com/g/aiherd-android-testers/about">Join the Android Testers group</a>.</li><li><a href="https://play.google.com/apps/testing/dev.aiherd.app">Join the test and install from Google Play</a> with the same Google account.</li></ol>
-      </div>
-    </div>
-      <p id="beta-thanks" hidden
-         class="mt-6 rounded-lg border border-primary-600 bg-primary-50 px-4 py-3 text-primary-900 dark:border-primary-500/60 dark:bg-primary-500/10 dark:text-primary-200">
-        You're on the list — check your inbox for installation instructions. If you don't see them, check your spam folder.
-      </p>
-    <details class="signup-details">
-      <summary>Beta access &amp; emailed setup instructions</summary>
-      <noscript>
-        <p class="mt-6">Enable JavaScript to join the AIHerd beta.</p>
-      </noscript>
-      <form id="beta-form" action="https://subscribe.aiherd.dev/" method="POST" class="mt-6 space-y-3" hidden>
-        <input type="checkbox" name="_honeypot" style="display:none" tabindex="-1" autocomplete="off">
-        <div>
-          <label for="beta-platform" class="block text-sm font-medium">Phone type</label>
-          <select id="beta-platform" name="platform" required
-                  class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-gray-600 dark:bg-gray-800">
-            <option value="" disabled selected>Choose your phone</option>
-            <option value="android">Android</option>
-            <option value="iphone">iPhone</option>
-          </select>
-        </div>
-        <div>
-          <label for="beta-email" class="block text-sm font-medium">Email</label>
-          <input id="beta-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"
-                 class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-gray-600 dark:bg-gray-800">
-        </div>
-        <div>
-          <label for="beta-phone" class="block text-sm font-medium">Phone number</label>
-          <input id="beta-phone" name="phone" type="tel" required autocomplete="tel" placeholder="+1 555 0100"
-                 class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-gray-600 dark:bg-gray-800">
-        </div>
-        <div>
-          <label for="beta-heard-about" class="block text-sm font-medium">How did you hear about AIHerd?</label>
-          <input id="beta-heard-about" name="heard_about" type="text" required maxlength="200"
-                 pattern=".*\S.*" title="Enter how you heard about AIHerd"
-                 class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-400 dark:border-gray-600 dark:bg-gray-800">
-        </div>
-        <button type="submit"
-                class="w-full rounded-lg bg-primary-600 px-5 py-2.5 font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-400">
-          Join the beta
+  <section class="wrap tour" id="features" aria-labelledby="tour-title">
+    <h2 id="tour-title">Pick up where you left off.</h2>
+    <div class="tour-layout">
+      <div class="choices" data-tabs="Choose a feature">
+        <button id="view-desktop" aria-controls="story">
+          <svg aria-hidden="true"><use href="#desktop"/></svg>
+          <span>Full desktop</span>
+          <span>Open an app on your remote computer. Use RDP for Windows or Linux and VNC for Mac.</span>
         </button>
-        <p class="text-sm text-gray-500 dark:text-gray-400">We use your contact details for beta access and installation instructions. Your answer helps us understand how people discover AIHerd.</p>
-      </form>
-    </details>
-  </div>
-</section>
+        <button id="view-agent" aria-controls="local-agents">
+          <svg aria-hidden="true"><use href="#phone"/></svg>
+          <span>Mobile alerts</span>
+          <span>Get a notification when a coding agent needs an answer. Reply from your phone and let it keep working.</span>
+        </button>
+        <button id="view-terminal" aria-controls="terminal">
+          <svg aria-hidden="true"><use href="#shell"/></svg>
+          <span>Terminal &amp; SSH</span>
+          <span>Open a running terminal or start a new shell. Check a build, read the logs, or run a command.</span>
+        </button>
+        <button id="view-files" aria-controls="remote-access">
+          <svg aria-hidden="true"><use href="#folder"/></svg>
+          <span>File previews</span>
+          <span>Inspect a screenshot, read a Markdown file, or open an HTML preview right where you’re working.</span>
+        </button>
+      </div>
+      <div id="story" class="demo demo-desktop">
+        <a class="desktop-shot" href="img/story/rdp-app.png" target="_blank" rel="noopener">
+          <img src="img/story/rdp-app.png" width="1440" height="900" alt="The Trailboard app running in a browser on a remote Linux desktop" loading="lazy">
+        </a>
+        <a class="full-size" href="img/story/rdp-app.png" target="_blank" rel="noopener">View full size <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <div class="caption"><code>aih rdp linux-demo</code> <span>or</span> <code>aih vnc studio-mac</code></div>
+      </div>
+      <div id="local-agents" class="demo demo-phone">
+        <div class="screens">
+          <a href="img/story/mobile-sessions.png" target="_blank" rel="noopener"><img src="img/story/mobile-sessions.png" width="1206" height="2622" alt="Live sessions in AIHerd on iPhone" loading="lazy"></a>
+          <a href="img/story/android-pane.png" target="_blank" rel="noopener"><img src="img/story/android-pane.png" width="1080" height="2400" alt="A Claude Code session open on Android" loading="lazy"></a>
+        </div>
+        <div class="caption"><a href="#mobile">Get the mobile app <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+      </div>
+      <div id="terminal" class="demo demo-terminal">
+        <a href="img/story/linux-pane.png" target="_blank" rel="noopener">
+          <img src="img/story/linux-pane.png" width="1440" height="900" alt="An existing Cursor session viewed from a Linux terminal using aih pane" loading="lazy">
+        </a>
+        <div class="caption"><code>aih remote studio-mac pane</code> <span>or</span> <code>aih ssh studio-mac</code></div>
+      </div>
+      <div id="remote-access" class="demo demo-files">
+        <a href="img/story/pane-ssh-image-preview.png" target="_blank" rel="noopener">
+          <img src="img/story/pane-ssh-image-preview.png" width="1380" height="520" alt="A remote image preview alongside an SSH session" loading="lazy">
+        </a>
+        <div class="caption"><a href="https://aiherd.dev/access/#bubbles">Explore remote files <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+      </div>
+    </div>
+  </section>
 
+  <section class="wrap recovery" id="reconnect" aria-labelledby="reconnect-title">
+    <h2 id="reconnect-title">Wi-Fi drops.<br>Work keeps going.</h2>
+    <figure class="outage" aria-label="Example of a 20-second Wi-Fi outage">
+      <div class="signal">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M2 8a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 20h.01"/>
+          <path class="signal-slash" d="M3 3l18 18"/>
+        </svg>
+        <div><small>Desktop CLI demo</small><span>Connected</span></div>
+        <button class="button solid" type="button" hidden>Simulate outage</button>
+      </div>
+      <div class="workspaces" aria-hidden="true">
+        <div class="export-window">
+          <div class="window-title"><svg><use href="#desktop"/></svg>RDP <span>Photo export</span></div>
+          <div class="export-file">
+            <img src="img/meadow.webp" width="2001" height="786" alt="" loading="lazy">
+            <div>meadow.jpg <span class="percent">42%</span><div class="export-track"></div></div>
+          </div>
+        </div>
+        <div class="test-window">
+          <div class="window-title"><svg><use href="#shell"/></svg>SSH <span>Terminal</span></div>
+          <code><span>$</span> npm test<br><span class="test-count">18 of 48 tests passed</span></code>
+        </div>
+      </div>
+      <figcaption aria-live="polite" aria-atomic="true">You’re at a café. Your office computer is exporting a photo and running tests.</figcaption>
+    </figure>
+    <div class="recovery-copy">
+      <h3>Remote desktop <code>aih rdp</code></h3>
+      <p>Leave your viewer open. With AIHerd up to date on both computers, the CLI tries to resume the same RDP connection for up to two minutes. After that, reconnect manually.</p>
+      <p class="mobile-recovery"><svg aria-hidden="true"><use href="#phone"/></svg><span>In the mobile app, reopen <strong>Screen</strong> to reconnect.</span></p>
+      <h3>Interactive shell <code>aih ssh</code></h3>
+      <p>Your shell and its jobs keep running remotely. When you’re back online, the CLI reconnects to the same shell automatically.</p>
+    </div>
+  </section>
+
+  <section class="setup" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 id="install-title"><img class="app-icon" src="img/icon.png" width="64" height="64" alt="">Get AIHerd</h2>
+      <div class="setup-grid">
+        <article class="host">
+          <h3>Set up your computer</h3>
+          <p>Install AIHerd on the machine you want to reach.</p>
+          <div class="install-tabs" data-tabs="Installation platform">
+            <button id="mac-tab" aria-controls="mac-install" data-platform="mac"><svg aria-hidden="true"><use href="#apple"/></svg>macOS</button>
+            <button id="windows-tab" aria-controls="windows-install" data-platform="windows"><svg aria-hidden="true"><use href="#windows"/></svg>Windows</button>
+            <button id="linux-tab" aria-controls="linux-install" data-platform="linux"><svg aria-hidden="true"><use href="#linux"/></svg>Linux</button>
+            <button id="cli-tab" aria-controls="cli-install" data-platform="cli"><svg aria-hidden="true"><use href="#shell"/></svg>CLI</button>
+          </div>
+          <div id="mac-install" class="instructions">
+            <h4>macOS</h4>
+            <div class="command">
+              <pre><code id="install-cmd">brew install --cask aiherd-dev/aiherd/aiherd</code></pre>
+              <button data-target="install-cmd" aria-label="Copy the macOS install command">Copy</button>
+            </div>
+            <p>Homebrew · macOS 14+ · Apple Silicon or Intel</p>
+            <details>
+              <summary>Setup, pairing &amp; updates</summary>
+              <p>Install <a href="https://brew.sh/">Homebrew</a> first or download the signed Mac installer from <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases/latest">the latest release</a>.</p>
+              <p>Open AIHerd from Applications. Use the connection menu to pair your phone.</p>
+              <p>To update, run <code>brew upgrade --cask aiherd</code>.</p>
+            </details>
+          </div>
+          <div id="windows-install" class="instructions">
+            <h4>Windows</h4>
+            <a class="button solid" href="https://github.com/aiherd-dev/homebrew-aiherd/releases/latest/download/aiherd-x86_64-windows-setup.exe"><svg aria-hidden="true"><use href="#download"/></svg>Download AIHerd for Windows</a>
+            <p>Windows 10 (1809+) or Windows 11 · x64</p>
+            <details>
+              <summary>Setup &amp; pairing</summary>
+              <p>Run AIHerd Setup to install for your account. You won’t need administrator rights. Open AIHerd from the Start menu and choose <strong>Connect phone</strong>.</p>
+            </details>
+          </div>
+          <div id="linux-install" class="instructions">
+            <h4>Linux</h4>
+            <div class="command">
+              <pre><code id="linux-install-cmd">curl -fsSL https://aiherd.dev/install.sh | bash</code></pre>
+              <button data-target="linux-install-cmd" aria-label="Copy the Linux install command">Copy</button>
+            </div>
+            <p>Run as your normal user · systemd · x86_64 or ARM64</p>
+            <details>
+              <summary>Setup, pairing &amp; updates</summary>
+              <p>AIHerd runs in the background with systemd. The installer may ask for sudo to keep the service running after logout.</p>
+              <p>Sign in using the URL printed by the following commands.</p>
+              <div class="command">
+                <pre><code id="linux-login-cmd">export PATH="$PATH:$HOME/.local/bin"
+aih login</code></pre>
+                <button data-target="linux-login-cmd" aria-label="Copy the Linux login commands">Copy</button>
+              </div>
+              <p>Generate a pairing code, scan it on your phone and approve the connection in the terminal.</p>
+              <div class="command">
+                <pre><code id="linux-join-cmd">aih join</code></pre>
+                <button data-target="linux-join-cmd" aria-label="Copy the phone pairing command">Copy</button>
+              </div>
+              <p>Run the install command again to upgrade. Check the service with <code>systemctl --user status aih.service</code> and read logs with <code>journalctl --user -u aih.service -f</code>.</p>
+              <p><a href="install.sh">Read the installer</a> · <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases/latest">Release downloads</a></p>
+            </details>
+          </div>
+          <div id="cli-install" class="instructions">
+            <h4>Command line</h4>
+            <a class="inline-link" href="https://aih.dev/#setup">Install the CLI for Mac, Windows or Linux <svg aria-hidden="true"><use href="#external"/></svg></a>
+            <p>After pairing a machine named <code>studio</code>, run <code>aih ssh studio</code> to start a shell or <code>aih remote studio pane</code> to open an existing session.</p>
+            <details id="client-only">
+              <summary>Client-only CLI for macOS</summary>
+              <p>Already running AIHerd elsewhere? Install just the signed <code>aihc</code> client on your Mac with Homebrew.</p>
+              <div class="command">
+                <pre><code id="aihc-install-cmd">brew install aiherd-dev/aiherd/aihc</code></pre>
+                <button data-target="aihc-install-cmd" aria-label="Copy the client-only install command">Copy</button>
+              </div>
+              <p>Use <code>aihc conn list</code> for saved connections. To add one, copy a pairing link from the host and run <code>aihc conn add --name workstation</code>. Approve the pairing on the host and run <code>aihc ssh workstation</code>.</p>
+              <p>Update with <code>brew upgrade --cask aiherd-dev/aiherd/aihc</code>.</p>
+            </details>
+          </div>
+        </article>
+        <article id="mobile">
+          <h3>Get the mobile app</h3>
+          <p><a href="#install">Set up AIHerd on your computer</a> first. Open the mobile app, scan the QR code shown on your computer, then approve the connection there.</p>
+          <div class="stores">
+            <a href="https://play.google.com/store/apps/details?id=dev.aiherd.app" aria-label="Get it on Google Play — AIHerd for Android">
+              <svg aria-hidden="true"><use href="#play-store"/></svg><span><small>Get it on</small> Google Play</span>
+            </a>
+            <a href="https://apps.apple.com/app/aiherd/id6802066737" aria-label="Download on the App Store — AIHerd for iPhone and iPad">
+              <svg aria-hidden="true"><use href="#apple"/></svg><span><small>Download on the</small> App Store</span>
+            </a>
+          </div>
+          <a href="https://web.aiherd.dev/" class="inline-link">Connect from your browser <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </article>
+      </div>
+    </div>
+  </section>
+  <span role="status" class="sr-status"></span>
 </main>
 
-<footer class="border-t border-gray-200 dark:border-gray-700">
-  <div class="prose-block mx-auto max-w-screen-xl px-4 py-8 text-sm text-gray-500 lg:px-6 dark:text-gray-400">
-    <a href="mailto:support@aiherd.dev">Support: support@aiherd.dev</a> · <a href="/privacy.html">Privacy Policy</a><br>
-    macOS via the <a href="https://github.com/aiherd-dev/homebrew-aiherd">aiherd-dev/aiherd</a> tap · Linux and Windows via <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases">verified GitHub releases</a>.
-  </div>
+<footer>
+  <nav class="wrap" aria-label="Footer">
+    <a class="brand" href="#top"><img class="app-icon" src="img/icon.png" width="44" height="44" alt="">AIHerd</a>
+    <a href="https://github.com/aiherd-dev/homebrew-aiherd/releases">Releases</a>
+    <a href="mailto:support@aiherd.dev">Support</a>
+    <a href="https://aiherd.dev/privacy.html">Privacy policy</a>
+    <a href="https://aiherd.dev/app-license/">App license</a>
+  </nav>
 </footer>
 
-<script>
-  const betaForm = document.getElementById("beta-form");
-  if (new URLSearchParams(location.search).has("subscribed")) {
-    document.getElementById("beta-thanks").hidden = false;
-  } else {
-    betaForm.addEventListener("formdata", (event) => {
-      event.formData.set("js_enabled", "1");
-    });
-    betaForm.hidden = false;
-  }
-
-  const tabs = [...document.querySelectorAll('[role="tab"][data-platform]')];
-  function selectPlatform(platform, focus = false) {
-    tabs.forEach((tab) => {
-      const selected = tab.dataset.platform === platform;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
-      if (selected && focus) tab.focus();
-    });
-  }
-  tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectPlatform(tab.dataset.platform));
-    tab.addEventListener("keydown", (event) => {
-      let next;
-      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-      if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
-      if (event.key === "Home") next = 0;
-      if (event.key === "End") next = tabs.length - 1;
-      if (next !== undefined) {
-        event.preventDefault();
-        selectPlatform(tabs[next].dataset.platform, true);
-      }
-    });
-  });
-  const requestedPlatform = new URLSearchParams(location.search).get("platform");
-  selectPlatform(["mac", "linux", "windows"].includes(requestedPlatform) ? requestedPlatform : (/Win/.test(navigator.platform) ? "windows" : /Linux/.test(navigator.platform) && !/Android/.test(navigator.userAgent) ? "linux" : "mac"));
-
-  // navigator.clipboard needs a secure context, so it's absent over plain http
-  // (someone serving these docs locally). Fall back to a throwaway textarea +
-  // execCommand, which still works everywhere that matters.
-  document.querySelectorAll("button[data-target]").forEach((btn) => {
-    // Remember the glyph the markup shipped with, so the reset below restores it
-    // rather than a string duplicated in here.
-    const idle = btn.textContent;
-    btn.addEventListener("click", async () => {
-      const text = document.getElementById(btn.dataset.target).textContent;
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          ta.remove();
-        }
-        btn.textContent = "✓";
-      } catch {
-        // Don't claim success we didn't get — leave the text selectable.
-        btn.textContent = "⌘C";
-      }
-      setTimeout(() => { btn.textContent = idle; }, 1600);
-    });
-  });
-</script>
-
+<dialog id="demo" aria-labelledby="demo-title">
+  <div class="demo-heading">
+    <h2 id="demo-title">Open a remote pane and preview a file</h2>
+    <form method="dialog"><button aria-label="Close demo" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></form>
+  </div>
+  <video controls playsinline muted preload="none" src="video/access-remote-pane.mp4">
+    <track default kind="captions" src="video/access-remote-pane.vtt" srclang="en" label="English">
+  </video>
+</dialog>
 </body>
 </html>
